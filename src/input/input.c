@@ -140,6 +140,13 @@ ErrorType HandleInputs(AppData* app) {
     }
     if (key == ERR) break;
 
+    if (key == KEY_RESIZE) {
+      UpdateScreen(app->screen, HasErrors());
+      clear();
+      handled = true;
+      continue;
+    }
+
     if (app->frozen) {
       if (app->user_input != -1) app->last_input = app->user_input;
       app->user_input = key;
