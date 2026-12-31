@@ -18,6 +18,13 @@
 static void renderPanel(AppData* app, Border border);
 static void renderPanelScene(AppData* app, Panel* panel, Rollfilm* animation,
                              Dimensions size, Vector2D position);
+static bool animationFitsPanel(const Panel* panel, const Rollfilm* animation);
+static bool menuFitsWithAnimation(const Panel* panel, const Menu* menu,
+                                  const Rollfilm* animation);
+static bool pomodoroFitsWithAnimation(const Panel* panel,
+                                      const Rollfilm* animation);
+static int centeredMenuOffset(const Panel* panel, const Menu* menu,
+                              int line_spacing);
 static void renderPomodoroScene(AppData* app, Rollfilm* animation,
                                 SceneType scene, Dimensions size,
                                 Vector2D position);
@@ -119,70 +126,82 @@ static void renderPanelScene(AppData* app, Panel* panel, Rollfilm* animation,
   SceneType scene = panel->scene_history->present;
 
   switch (scene) {
-    case MAIN_MENU:
+    case MAIN_MENU: {
+      animation = app->animations[MAIN_MENU];
+      bool fits =
+        animation && menuFitsWithAnimation(panel, app->menus[0], animation);
       if (ANIMATIONS) {
-        animation = app->animations[MAIN_MENU];
-        if (DEBUG) renderAnimationDebug(panel, animation, (Vector2D){0, 0});
-        RenderAnimationAtPanelCenter(panel, animation, (Vector2D){0, 0});
-      } else {
-        animation = app->animations[MAIN_MENU];
-        if (animation) {
-          RollfilmSeekDefault(animation);
+        if (fits) {
+          if (DEBUG) renderAnimationDebug(panel, animation, (Vector2D){0, 0});
           RenderAnimationAtPanelCenter(panel, animation, (Vector2D){0, 0});
         }
+      } else if (animation) {
+        RollfilmSeekDefault(animation);
+        if (fits)
+          RenderAnimationAtPanelCenter(panel, animation, (Vector2D){0, 0});
       }
-      int menu_height = RollfilmHeight(animation);
-      if (DEBUG)
-        PrintMenuAtCenter(app, panel, app->menus[0],
-                          (Vector2D){0, menu_height / 2 + 3}, 0);
-      else
-        PrintMenuAtCenter(app, panel, app->menus[0],
-                          (Vector2D){0, menu_height / 2 + 2}, 0);
+
+      Vector2D menu_offset;
+      if (fits) {
+        int menu_height = RollfilmHeight(animation);
+        menu_offset = (Vector2D){0, menu_height / 2 + (DEBUG ? 3 : 2)};
+      } else {
+        menu_offset =
+          (Vector2D){0, centeredMenuOffset(panel, app->menus[0], 0)};
+      }
+      PrintMenuAtCenter(app, panel, app->menus[0], menu_offset, 0);
       break;
+    }
     case WORK_TIME:
     case SHORT_PAUSE:
-    case LONG_PAUSE:
+    case LONG_PAUSE: {
+      animation = app->animations[scene];
+      bool fits = animation && pomodoroFitsWithAnimation(panel, animation);
       if (ANIMATIONS) {
-        animation = app->animations[scene];
-        if (DEBUG) renderAnimationDebug(panel, animation, (Vector2D){0, 0});
-        RenderAnimationAtPanelCenter(panel, animation, (Vector2D){0, 0});
-      } else {
-        animation = app->animations[scene];
-        if (animation) {
-          RollfilmSeekDefault(animation);
+        if (fits) {
+          if (DEBUG) renderAnimationDebug(panel, animation, (Vector2D){0, 0});
           RenderAnimationAtPanelCenter(panel, animation, (Vector2D){0, 0});
         }
+      } else if (animation) {
+        RollfilmSeekDefault(animation);
+        if (fits)
+          RenderAnimationAtPanelCenter(panel, animation, (Vector2D){0, 0});
       }
-      renderPomodoroScene(app, animation, scene, size, position);
+
+      Dimensions status_size = size;
+      Vector2D status_pos = position;
+      if (!fits) {
+        int inner_width = panel->size.width - 2;
+        if (inner_width < 1) inner_width = 1;
+        status_size.width = inner_width;
+        status_size.height = 0;
+        status_pos.x = panel->position.x + 1;
+        status_pos.y = panel->position.y + panel->size.height / 2 - 1;
+      }
+      renderPomodoroScene(app, animation, scene, status_size, status_pos);
       break;
-    case NOTES:
-      if (ANIMATIONS) {
-        if (app->notes && app->notes->transitioning) {
-          animation = app->animations[NOTES_TRANSITION];
-          if (animation) {
-            if (DEBUG) renderAnimationDebug(panel, animation, (Vector2D){0, 0});
-            RenderAnimationAtPanelCenter(panel, animation, (Vector2D){0, 0});
-            renderNotesPageIndicator(app, panel, animation);
-          }
+    }
+    case NOTES: {
+      bool transition = app->notes && app->notes->transitioning;
+      animation =
+        transition ? app->animations[NOTES_TRANSITION] : app->animations[NOTES];
+      bool fits = animation && animationFitsPanel(panel, animation);
+
+      if (fits) {
+        if (!transition) renderNotesScene(app, panel, animation);
+        if (ANIMATIONS) {
+          if (DEBUG) renderAnimationDebug(panel, animation, (Vector2D){0, 0});
         } else {
-          animation = app->animations[NOTES];
-          renderNotesScene(app, panel, animation);
-          if (animation) {
-            if (DEBUG) renderAnimationDebug(panel, animation, (Vector2D){0, 0});
-            RenderAnimationAtPanelCenter(panel, animation, (Vector2D){0, 0});
-            renderNotesPageIndicator(app, panel, animation);
-          }
-        }
-      } else {
-        animation = app->animations[NOTES];
-        renderNotesScene(app, panel, animation);
-        if (animation) {
           RollfilmSeekDefault(animation);
-          RenderAnimationAtPanelCenter(panel, animation, (Vector2D){0, 0});
         }
+        RenderAnimationAtPanelCenter(panel, animation, (Vector2D){0, 0});
         renderNotesPageIndicator(app, panel, animation);
+      } else {
+        renderNotesScene(app, panel, NULL);
+        renderNotesPageIndicator(app, panel, NULL);
       }
       break;
+    }
     case NOTES_TRANSITION:
       break;
     case HELP:
@@ -192,6 +211,68 @@ static void renderPanelScene(AppData* app, Panel* panel, Rollfilm* animation,
     default:
       break;
   }
+}
+
+/**
+ * Check whether an animation fits inside a panel's interior.
+ * @param panel Pointer to the panel
+ * @param animation Pointer to the animation (may be NULL)
+ * @return true when the full animation fits inside the panel borders
+ */
+static bool animationFitsPanel(const Panel* panel, const Rollfilm* animation) {
+  if (panel == NULL || animation == NULL) return false;
+  int inner_width = panel->size.width - 2;
+  int inner_height = panel->size.height - 2;
+  if (inner_width <= 0 || inner_height <= 0) return false;
+  return RollfilmWidth(animation) <= inner_width &&
+         RollfilmHeight(animation) <= inner_height;
+}
+
+/**
+ * Check whether the main menu fits below its animation.
+ * @param panel Pointer to the panel
+ * @param menu Pointer to the menu
+ * @param animation Pointer to the animation
+ * @return true when animation and menu fit together
+ */
+static bool menuFitsWithAnimation(const Panel* panel, const Menu* menu,
+                                  const Rollfilm* animation) {
+  if (menu == NULL || !animationFitsPanel(panel, animation)) return false;
+  int inner_height = panel->size.height - 2;
+  int required = RollfilmHeight(animation) + menu->item_count + 2;
+  return required <= inner_height;
+}
+
+/**
+ * Check whether the pomodoro animation and status text fit together.
+ * @param panel Pointer to the panel
+ * @param animation Pointer to the animation
+ * @return true when animation and status fit together
+ */
+static bool pomodoroFitsWithAnimation(const Panel* panel,
+                                      const Rollfilm* animation) {
+  if (!animationFitsPanel(panel, animation)) return false;
+  int inner_height = panel->size.height - 2;
+  return RollfilmHeight(animation) + 3 <= inner_height;
+}
+
+/**
+ * Calculate a menu offset that centers the menu block in a panel.
+ * @param panel Pointer to the panel
+ * @param menu Pointer to the menu
+ * @param line_spacing Blank lines between menu items
+ * @return Vertical offset from the panel center
+ */
+static int centeredMenuOffset(const Panel* panel, const Menu* menu,
+                              int line_spacing) {
+  if (panel == NULL || menu == NULL) return 0;
+  int rows = menu->item_count + (menu->item_count - 1) * line_spacing;
+  if (rows < 1) rows = 1;
+  int inner_height = panel->size.height - 2;
+  if (inner_height < rows) inner_height = rows;
+  int top = panel->position.y + 1 + (inner_height - rows) / 2;
+  int center = panel->position.y + panel->size.height / 2;
+  return top - center;
 }
 
 /**
@@ -439,8 +520,8 @@ static void renderDebugInfo(AppData* app) {
  * @return true if screen is large enough, false otherwise
  */
 bool ValidateAndRenderScreenSize(AppData* app) {
-  if (app->screen->size.width < app->screen->min_panel_size.width ||
-      app->screen->size.height < app->screen->min_panel_size.height) {
+  if (app->screen->size.width < MIN_SCREEN_WIDTH ||
+      app->screen->size.height < MIN_SCREEN_HEIGHT) {
     app->block_input = true;
     RenderScreenSizeError(app->screen);
     refresh();

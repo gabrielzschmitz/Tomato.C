@@ -315,18 +315,17 @@ void RenderScreenSizeError(Screen* screen) {
   }
 
   SetColor(COLOR_BLACK, COLOR_WHITE, A_BOLD);
-  mvprintw(cy, cx - (int)strlen("SIZE NEEDED IN CURRENT CONFIG") / 2,
-           "SIZE NEEDED IN CURRENT CONFIG");
+  mvprintw(cy, cx - (int)strlen("MINIMUM SIZE REQUIRED") / 2,
+           "MINIMUM SIZE REQUIRED");
 
   SetColor(COLOR_WHITE, NO_COLOR, A_BOLD);
-  required_length =
-    snprintf(NULL, 0, "Width = %2d Height = %2d", screen->min_panel_size.width,
-             screen->min_panel_size.height) +
-    1;
+  required_length = snprintf(NULL, 0, "Width = %2d Height = %2d",
+                             MIN_SCREEN_WIDTH, MIN_SCREEN_HEIGHT) +
+                    1;
   content = (char*)malloc(required_length);
   if (content != NULL) {
     snprintf(content, required_length, "Width = %2d Height = %2d",
-             screen->min_panel_size.width, screen->min_panel_size.height);
+             MIN_SCREEN_WIDTH, MIN_SCREEN_HEIGHT);
     mvprintw(cy + 1, cx - (int)strlen(content) / 2, "%s", content);
     free(content);
   }
@@ -780,6 +779,8 @@ void UpdateFloatingDialog(FloatingDialog* dialog, Screen* screen) {
 
   dialog->position.x = (screen->size.width - width) / 2;
   dialog->position.y = (screen->size.height - height) / 2;
+  if (dialog->position.x < 0) dialog->position.x = 0;
+  if (dialog->position.y < 0) dialog->position.y = 0;
 }
 
 /**

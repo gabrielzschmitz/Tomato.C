@@ -23,6 +23,12 @@ typedef struct AppData AppData;
  */
 #define UI_OVERHEAD_LINES 5
 
+/** Minimum terminal width needed to draw the interface. */
+#define MIN_SCREEN_WIDTH 24
+
+/** Minimum terminal height needed to draw the interface. */
+#define MIN_SCREEN_HEIGHT 8
+
 /**
  * Enum for different types of icons used in the UI.
  * Determines which icon set to use (Nerd Fonts, emojis, or ASCII).

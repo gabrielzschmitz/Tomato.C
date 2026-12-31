@@ -281,7 +281,7 @@ static void test_drawscreen_too_small_height_returns_no_error(void) {
   TEST("DrawScreen returns NO_ERROR when height too small");
   AppData app;
   Screen screen;
-  setupAppData(&app, &screen, 30, 5, 20, 10);
+  setupAppData(&app, &screen, 30, 7, 20, 10);
 
   ErrorType result = DrawScreen(&app);
   ASSERT_EQ((int)result, (int)NO_ERROR);
@@ -296,11 +296,25 @@ static void test_drawscreen_exact_minimum_returns_no_error(void) {
   TEST("DrawScreen returns NO_ERROR at exact minimum");
   AppData app;
   Screen screen;
-  setupAppData(&app, &screen, 20, 10, 20, 10);
+  setupAppData(&app, &screen, 24, 8, 60, 38);
 
   ErrorType result = DrawScreen(&app);
   ASSERT_EQ((int)result, (int)NO_ERROR);
   ASSERT_NE((int)result, (int)DRAW_ERROR);
+  ASSERT_FALSE(app.block_input);
+
+  free(screen.panels[0].scene_history);
+}
+
+/** @brief DrawScreen ignores animation minimum when layout is usable. */
+static void test_drawscreen_below_animation_minimum_returns_no_error(void) {
+  TEST("DrawScreen ignores animation minimum for usable screen");
+  AppData app;
+  Screen screen;
+  setupAppData(&app, &screen, 40, 12, 60, 38);
+
+  ErrorType result = DrawScreen(&app);
+  ASSERT_EQ((int)result, (int)NO_ERROR);
   ASSERT_FALSE(app.block_input);
 
   free(screen.panels[0].scene_history);
@@ -344,7 +358,7 @@ static void test_validate_too_small_height(void) {
   TEST("ValidateAndRenderScreenSize false when height too small");
   AppData app;
   Screen screen;
-  setupAppData(&app, &screen, 30, 5, 20, 10);
+  setupAppData(&app, &screen, 30, 7, 20, 10);
 
   bool ok = ValidateAndRenderScreenSize(&app);
   ASSERT_FALSE(ok);
@@ -358,7 +372,7 @@ static void test_validate_exact_minimum(void) {
   TEST("ValidateAndRenderScreenSize true at exact minimum");
   AppData app;
   Screen screen;
-  setupAppData(&app, &screen, 20, 10, 20, 10);
+  setupAppData(&app, &screen, 24, 8, 60, 38);
   app.block_input = true;
 
   bool ok = ValidateAndRenderScreenSize(&app);
@@ -373,7 +387,7 @@ static void test_validate_larger_than_minimum(void) {
   TEST("ValidateAndRenderScreenSize true when screen is large enough");
   AppData app;
   Screen screen;
-  setupAppData(&app, &screen, 80, 24, 20, 10);
+  setupAppData(&app, &screen, 40, 12, 60, 38);
 
   bool ok = ValidateAndRenderScreenSize(&app);
   ASSERT_TRUE(ok);
@@ -420,6 +434,8 @@ int main(void) {
            "DrawScreen returns NO_ERROR when height too small");
   RUN_TEST(test_drawscreen_exact_minimum_returns_no_error,
            "DrawScreen returns NO_ERROR at exact minimum");
+  RUN_TEST(test_drawscreen_below_animation_minimum_returns_no_error,
+           "DrawScreen ignores animation minimum for usable screen");
   RUN_TEST(test_drawscreen_zero_size_returns_no_error,
            "DrawScreen returns NO_ERROR at zero size (non-fatal)");
 

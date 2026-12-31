@@ -151,8 +151,9 @@ For configuration paths, precedence, and persistence details, see
   `notifications.sound_volume`.
 - **Missing glyphs:** Use a compatible Nerd Font or emoji font, or set
   `visual.icons = "ascii"`.
-- **Small terminal:** Enlarge the terminal to meet the displayed minimum
-  dimensions.
+- **Small terminal:** Tomato.C adapts panels to the available size and hides
+  sprite animations that do not fit. Enlarge the terminal if it is below the
+  minimum usable dimensions shown by the app.
 
 ---
 
