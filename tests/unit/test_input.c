@@ -46,6 +46,12 @@ static void quit_app(TestApp* app) {
 /* Mirrors QuitAppNotes delegating to the standard confirmation flow. */
 static void quit_app_notes(TestApp* app) { quit_app(app); }
 
+/* Mirrors the emergency exit check in HandleInputs. */
+static bool should_force_quit(bool block_input, int key) {
+  if (key == CTRLD) return true;
+  return block_input && (key == CTRLC || key == 'q' || key == ESC);
+}
+
 /** @brief The first quit press opens the confirmation and keeps running. */
 static void test_quitapp_opens_confirmation(void) {
   TEST("QuitApp opens confirmation on first press");
@@ -115,6 +121,27 @@ static void test_notes_quit_opens_confirmation(void) {
   ASSERT_TRUE(app.popup_open);
 }
 
+/** @brief Ctrl-D force quits even when the screen is usable. */
+static void test_ctrl_d_forces_quit(void) {
+  TEST("Ctrl-D forces quit in normal state");
+  ASSERT_TRUE(should_force_quit(false, CTRLD));
+}
+
+/** @brief Normal Ctrl-C keeps its scene-specific behavior when usable. */
+static void test_ctrl_c_preserved_when_usable(void) {
+  TEST("Ctrl-C is not forced while screen is usable");
+  ASSERT_FALSE(should_force_quit(false, CTRLC));
+}
+
+/** @brief Exit keys force quit while the screen is blocked. */
+static void test_small_screen_exit_keys(void) {
+  TEST("Exit keys force quit from undersized screen");
+  ASSERT_TRUE(should_force_quit(true, CTRLC));
+  ASSERT_TRUE(should_force_quit(true, CTRLD));
+  ASSERT_TRUE(should_force_quit(true, 'q'));
+  ASSERT_TRUE(should_force_quit(true, ESC));
+}
+
 /**
  * ---------------------------------------------------------------------------
  * AbandonPreviousSession
@@ -178,6 +205,11 @@ int main(void) {
            "QuitApp is blocked when notes move mode is active");
   RUN_TEST(test_notes_quit_opens_confirmation,
            "QuitAppNotes opens standard confirmation");
+  RUN_TEST(test_ctrl_d_forces_quit, "Ctrl-D forces quit in normal state");
+  RUN_TEST(test_ctrl_c_preserved_when_usable,
+           "Ctrl-C is not forced while screen is usable");
+  RUN_TEST(test_small_screen_exit_keys,
+           "Exit keys force quit from undersized screen");
   RUN_TEST(test_abandon_previous_session,
            "AbandonPreviousSession resets pomodoro data");
   return test_end();

@@ -107,7 +107,9 @@ curl -sSL https://raw.githubusercontent.com/gabrielzschmitz/Tomato.C/main/instal
 ## Usage
 
 Use keyboard shortcuts or mouse input to navigate Tomato.C. Press `?` or
-`F1` at any time to view the available keybindings.
+`F1` at any time to view the available keybindings. Press `Ctrl-D` to quit
+immediately, or use `q`, `Esc`, `Ctrl-C`, or `Ctrl-D` to exit when the terminal
+is too small.
 
 ### Command-line reference
 

@@ -330,6 +330,10 @@ void RenderScreenSizeError(Screen* screen) {
     mvprintw(cy + 1, cx - (int)strlen(content) / 2, "%s", content);
     free(content);
   }
+
+  SetColor(COLOR_WHITE, NO_COLOR, A_BOLD);
+  mvprintw(cy + 2, cx - (int)strlen("q/Esc/Ctrl-C/Ctrl-D quit") / 2,
+           "q/Esc/Ctrl-C/Ctrl-D quit");
 }
 
 /**
