@@ -199,6 +199,14 @@ ErrorType HandleInputs(AppData* app) {
       continue;
     }
 
+    /* Always allow emergency exit with Ctrl-D or from an undersized screen. */
+    if (key == CTRLD ||
+        (app->block_input && (key == CTRLC || key == 'q' || key == ESC))) {
+      ForcefullyQuitApp(app);
+      handled = true;
+      break;
+    }
+
     if (app->user_input != -1) app->last_input = app->user_input;
     app->user_input = key;
     handled = true;
@@ -839,7 +847,7 @@ ErrorType HandleDefaultMode(AppData* app, int key) {
 
   if (!ValidateAndRenderScreenSize(app)) {
     if (IsKeyAssignedToAction(key, QuitApp))
-      ProcessKeyInput(app, key);
+      ForcefullyQuitApp(app);
     else
       app->user_input = -1;
   } else if (!app->block_input)
